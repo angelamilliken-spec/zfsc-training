@@ -36,7 +36,7 @@ nav{background:#000;border:0}nav button{color:#fff}nav button[aria-current=true]
 .sheettop{position:sticky;top:0;background:#fff;padding:8px 0;z-index:2}
 #ask{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:5;display:flex;align-items:flex-end;justify-content:center;padding:14px}#ask[hidden]{display:none}#ask .box{background:#fff;border-radius:10px;padding:16px;width:100%;max-width:480px;margin-bottom:70px}button.danger{background:#b3261e;border-color:#b3261e;color:#fff;font-weight:600}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}.cal b{font-size:12px;color:var(--mute)}.cal button{padding:2px 0;min-height:46px;line-height:1.1;font-size:15px}.cal button i{display:block;font-style:normal;font-size:10px;min-height:11px;color:var(--green)}.cal button.pri i{color:#111}.cal button.now{border:2px solid #111}
-.wk{display:block;width:100%;text-align:left;margin:0 0 6px;padding:10px;line-height:1.5}.wk b,.wk span{display:block}.wk span b{display:inline}.wk.now{border:2px solid #111}.sets.head{margin:14px 0 2px;font-size:14px}.sets.head span:last-child{visibility:hidden}.wo.done{border-left:5px solid var(--green)}.wo .sets input,.wo .sets select{font-size:18px;min-height:46px}button.big{width:100%;min-height:48px}.picks{display:grid;grid-template-columns:1fr 1fr;gap:6px}.picks label{display:flex;gap:8px;align-items:center;margin:0;padding:8px;min-height:44px;border:1px solid #ddd;border-radius:8px;font-size:15px}.picks input{width:20px;height:20px;flex:none}.timer{position:sticky;top:0;z-index:4;background:#111;color:#fff;border-radius:10px;padding:10px 12px;margin:8px 0}.timer #clock{font-size:34px;font-variant-numeric:tabular-nums}.timer .row{margin:4px 0}.timer label{margin:0;color:#fff}.timer .mute{color:#ccc}.timer.over{background:#a11d1d}.alarm{position:fixed;left:12px;right:12px;top:12px;z-index:40;background:#a11d1d;color:#fff;border-radius:12px;padding:14px;box-shadow:0 6px 24px rgba(0,0,0,.35)}.alarm[hidden]{display:none}.timer select,.alarm button{color:#111!important;background:#fff!important}.days{flex-wrap:wrap}.days label{display:flex;gap:4px;align-items:center;margin:0}
+.wk{display:block;width:100%;text-align:left;margin:0 0 6px;padding:10px;line-height:1.5}.wk b,.wk span{display:block}.wk span b{display:inline}.wk.now{border:2px solid #111}.sets.head{margin:14px 0 2px;font-size:14px}.sets.head span:last-child{visibility:hidden}.wo.done{border-left:5px solid var(--green)}.wo .sets input,.wo .sets select{font-size:18px;min-height:46px}button.big{width:100%;min-height:48px}.picks{display:grid;grid-template-columns:1fr 1fr;gap:6px}.picks label{display:flex;gap:8px;align-items:center;margin:0;padding:8px;min-height:44px;border:1px solid #ddd;border-radius:8px;font-size:15px}.picks input{width:20px;height:20px;flex:none}.timer{position:sticky;top:0;z-index:4;background:#111;color:#fff;border-radius:10px;padding:10px 12px;margin:8px 0}.timer #clock{font-size:34px;font-variant-numeric:tabular-nums}.timer .row{margin:4px 0}.timer label{margin:0;color:#fff}.timer .mute{color:#ccc}.timer.over{background:#a11d1d}.alarm{position:fixed;left:12px;right:12px;top:12px;z-index:40;background:#a11d1d;color:#fff;border-radius:12px;padding:14px;box-shadow:0 6px 24px rgba(0,0,0,.35)}.alarm[hidden]{display:none}.timer button:not(.pri){color:#111;background:#fff}.timer select,.alarm button{color:#111!important;background:#fff!important}.days{flex-wrap:wrap}.days label{display:flex;gap:4px;align-items:center;margin:0}
 </style>
 </head>
 <body>
@@ -271,7 +271,8 @@ const typeChoice=(d,items)=>d<today()||items.some(it=>entries(it.m).some(e=>e.d=
 const MAXES=[0,15,30,45,60,75,90,120];
 const clockText=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=String(t%60).padStart(2,"0");return(h?h+":"+String(m).padStart(2,"0"):m)+":"+s};
 const timeOf=(p,d)=>p.times?.[d];
-const timeLine=(p,d)=>{const x=timeOf(p,d);return!x?"":x.end?"Workout time: "+clockText(x.end-x.start):d===today()?"Workout timer is running":"Workout timer was not finished"};
+const elapsed=x=>(x.end||x.paused||Date.now())-x.start;
+const timeLine=(p,d)=>{const x=timeOf(p,d);return!x?"":x.end?"Workout time: "+clockText(x.end-x.start):d===today()&&x.paused?"Workout timer is paused at "+clockText(elapsed(x)):d===today()?"Workout timer is running":"Workout timer was not finished"};
 let audio=null;
 function primeSound(){try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}}
 function beep(){try{navigator.vibrate?.([400,150,400,150,400])}catch(e){}try{if(!audio)return;[0,.45,.9].forEach(at=>{const o=audio.createOscillator(),v=audio.createGain();o.frequency.value=880;v.gain.value=.3;o.connect(v);v.connect(audio.destination);o.start(audio.currentTime+at);o.stop(audio.currentTime+at+.3)})}catch(e){}}
@@ -280,19 +281,20 @@ function startTimer(d){primeSound();if(S.ready&&d===today()&&!timeOf(person(),d)
 const rung=new Set();let lock=null;
 async function keepAwake(on){try{if(on&&!lock&&navigator.wakeLock&&document.visibilityState==="visible"){lock=true;lock=await navigator.wakeLock.request("screen");lock.addEventListener("release",()=>{lock=null})}else if(!on&&lock&&lock!==true){await lock.release();lock=null}}catch(e){lock=null}}
 function tick(){
-  const d=today(),running=people().map(p=>S.docs["p_"+p.id]).filter(p=>p&&p.times?.[d]&&!p.times[d].end);
+  const d=today(),running=people().map(p=>S.docs["p_"+p.id]).filter(p=>p&&p.times?.[d]&&!p.times[d].end&&!p.times[d].paused);
   keepAwake(running.length>0);
   for(const p of running){const ms=Date.now()-p.times[d].start,key=p.id+"|"+d+"|"+p.maxMin;
     if(p.maxMin&&ms>=p.maxMin*60000&&!rung.has(key)){rung.add(key);$("alarmtext").textContent=p.name+": "+p.maxMin+" minute limit reached.";$("alarm").hidden=false;beep()}}
   const el=$("clock");if(!el)return;const p=person(),x=timeOf(p,dayDate());if(!x)return;
-  const ms=(x.end||Date.now())-x.start;el.textContent=clockText(ms);$("timer").classList.toggle("over",!!p.maxMin&&ms>=p.maxMin*60000)}
+  const ms=elapsed(x);el.textContent=clockText(ms);$("timer").classList.toggle("over",!!p.maxMin&&ms>=p.maxMin*60000)}
 setInterval(tick,1000);
 function timerBar(d){
-  const p=person(),x=timeOf(p,d),running=x&&!x.end&&d===today();
+  const p=person(),x=timeOf(p,d),running=x&&!x.end&&d===today(),held=running&&x.paused;
   if(d!==today()&&!x?.end)return x?'<p class="mute">The workout timer was not finished for this day.</p>':"";
   const others=people().filter(o=>o.id!==p.id&&S.docs["p_"+o.id]?.times?.[today()]&&!S.docs["p_"+o.id].times[today()].end).map(o=>o.name);
-  const over=x&&p.maxMin&&(x.end||Date.now())-x.start>=p.maxMin*60000;
-  return`<div id="timer" class="timer${over?" over":""}"><div class="row"><b id="clock" class="grow">${x?clockText((x.end||Date.now())-x.start):"0:00"}</b>${running?'<button class="pri" data-a="finish">Finish workout</button>':x?(d===today()?'<button data-a="resume">Resume</button>':"")+'<button data-a="resettime">Reset</button>':'<button class="pri" data-a="starttime">Start timer</button>'}</div>
+  const over=x&&p.maxMin&&elapsed(x)>=p.maxMin*60000;
+  return`<div id="timer" class="timer${over?" over":""}"><div class="row"><b id="clock" class="grow">${x?clockText(elapsed(x)):"0:00"}</b>${held?"<span>Paused</span>":""}${running?"":x?(d===today()?'<button data-a="resume">Resume</button>':"")+'<button data-a="resettime">Reset</button>':'<button class="pri" data-a="starttime">Start timer</button>'}</div>
+${running?`<div class="row">${held?'<button class="grow" data-a="resume">Resume</button>':'<button class="grow" data-a="pause">Pause</button>'}<button class="grow" data-a="restart">Restart</button><button class="pri grow" data-a="finish">Finish</button></div>`:""}
 <div class="row"><label for="maxmin">Alert at</label><select id="maxmin" class="grow">${MAXES.map(m=>`<option value="${m}"${(p.maxMin||0)===m?" selected":""}>${m?m+" minutes":"No time limit"}</option>`).join("")}</select></div>
 ${x?.end?"<div>Finished. This time is saved.</div>":""}${over?'<div role="status"><b>Over the time limit</b></div>':""}${others.length?`<div class="mute">Also running: ${esc(others.join(", "))}</div>`:""}</div>`}
 function moveRow(it,i){
@@ -704,8 +706,10 @@ document.addEventListener("click",async ev=>{
   else if(a==="savegear"){if(!canSave())return;saveDoc("settings",{...settings(),kind:"settings",unit:$("un").value,off:[...document.querySelectorAll("[data-gear]")].filter(x=>!x.checked).map(x=>x.dataset.gear)});close()}
   else if(a==="workout"){S.tab="workout";startTimer(dayDate());render();scrollTo(0,0)}
   else if(a==="starttime")startTimer(dayDate());
-  else if(a==="finish"){const d=dayDate(),x=timeOf(person(),d);if(x&&!x.end){$("alarm").hidden=true;setTime(d,{...x,end:Date.now()})}}
-  else if(a==="resume"){primeSound();const d=dayDate(),x=timeOf(person(),d);if(x?.end)setTime(d,{start:Date.now()-(x.end-x.start),end:null})}
+  else if(a==="finish"){const d=dayDate(),x=timeOf(person(),d);if(x&&!x.end){$("alarm").hidden=true;setTime(d,{start:x.start,end:x.paused||Date.now()})}}
+  else if(a==="resume"){primeSound();const d=dayDate(),x=timeOf(person(),d);if(x&&(x.end||x.paused))setTime(d,{start:Date.now()-elapsed(x),end:null})}
+  else if(a==="pause"){const d=dayDate(),x=timeOf(person(),d);if(x&&!x.end&&!x.paused)setTime(d,{...x,paused:Date.now()})}
+  else if(a==="restart"){const d=dayDate();ask("Restart the timer from 0:00?",()=>{rung.clear();$("alarm").hidden=true;primeSound();setTime(d,{start:Date.now(),end:null})},"Restart")}
   else if(a==="resettime"){const d=dayDate();ask("Erase the saved workout time for this day?",()=>{rung.clear();setTime(d,null)},"Erase")}
   else if(a==="alarmok")$("alarm").hidden=true;
   else if(a==="typeday"){if(!canSave())return;const d=dayDate(),items=autoDay(v,d);if(!items.length){$("status").textContent="No rested moves for that day with your equipment.";return}
